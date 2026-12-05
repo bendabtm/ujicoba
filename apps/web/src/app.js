@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "https://esm.sh/preact@10.23.1/hooks
 import htm from "https://esm.sh/htm@3.1.1";
 import * as api from "./supabase.js";
 import * as L from "./lib.js";
+import { measureClockOffset, isClockSuspect } from "./offline.js";
 
 const html = htm.bind(h);
 
@@ -17,13 +18,43 @@ function useHashRoute() {
 }
 const go = (r) => (location.hash = r);
 
-function TopBar({ title, me, session }) {
+const FONT_SIZES = ["biasa", "besar", "sangat_besar"];
+function loadPref(key, fallback) {
+  return localStorage.getItem(key) || fallback;
+}
+function applyPrefs() {
+  const font = loadPref("kuasir_font", "biasa");
+  const theme = loadPref("kuasir_theme", "terang");
+  document.documentElement.dataset.font = font === "biasa" ? "" : font;
+  document.documentElement.dataset.theme = theme === "terang" ? "" : theme;
+}
+applyPrefs();
+
+function TopBar({ title, session }) {
+  const [font, setFont] = useState(loadPref("kuasir_font", "biasa"));
+  const [theme, setTheme] = useState(loadPref("kuasir_theme", "terang"));
+
+  function cycleFont() {
+    const next = FONT_SIZES[(FONT_SIZES.indexOf(font) + 1) % FONT_SIZES.length];
+    setFont(next);
+    localStorage.setItem("kuasir_font", next);
+    document.documentElement.dataset.font = next === "biasa" ? "" : next;
+  }
+  function toggleTheme() {
+    const next = theme === "terang" ? "gelap" : "terang";
+    setTheme(next);
+    localStorage.setItem("kuasir_theme", next);
+    document.documentElement.dataset.theme = next === "terang" ? "" : next;
+  }
+
   return html`
     <div class="topbar">
       <img src="./public/logo.png" alt="Kuasir" />
       <strong>${title}</strong>
       <div class="spacer"></div>
       ${session ? html`<span class="pill pill-ok">Laci buka</span>` : html`<span class="pill pill-warn">Laci tutup</span>`}
+      <button class="btn" title="Ukuran huruf" onClick=${cycleFont}>Aa</button>
+      <button class="btn" title="Tema terang/gelap" onClick=${toggleTheme}>${theme === "terang" ? "🌙" : "☀"}</button>
     </div>
   `;
 }
@@ -555,35 +586,67 @@ function LaporanScreen() {
 }
 
 // ---------------- Root ----------------
+function timeout(ms) {
+  return new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
+}
+
 function Root() {
   const [me, setMe] = useState(undefined); // undefined = loading, null = logged out
   const [drawer, setDrawer] = useState(null);
   const [session, setSession] = useState(null);
+  const [offline, setOffline] = useState(false);
   const route = useHashRoute();
 
   async function bootstrap() {
-    const s = await api.getSession();
-    if (!s) {
-      setMe(null);
-      return;
-    }
-    const m = await api.getMe();
-    setMe(m);
-    if (m) {
-      const drawers = await api.listDrawers();
-      const d = drawers[0] || null;
-      setDrawer(d);
-      if (d) setSession(await api.getOpenSession(d.id));
+    setOffline(false);
+    try {
+      const s = await Promise.race([api.getSession(), timeout(8000)]);
+      if (!s) {
+        setMe(null);
+        return;
+      }
+      const m = await Promise.race([api.getMe(), timeout(8000)]);
+      setMe(m);
+      measureClockOffset().catch(() => {});
+      if (m) {
+        const drawers = await api.listDrawers();
+        const d = drawers[0] || null;
+        setDrawer(d);
+        if (d) setSession(await api.getOpenSession(d.id));
+      }
+    } catch (e) {
+      // Fase 0: PWA kosong harus tetap terbuka saat offline, bukan macet di "Memuat…".
+      // Transaksi offline sungguhan (antrean kirim, Dexie) belum ada — itu Fase 3 (M18).
+      setOffline(true);
+      if (me === undefined) setMe(null);
     }
   }
 
   useEffect(() => {
     bootstrap();
     const { data: sub } = api.sb.auth.onAuthStateChange(() => bootstrap());
-    return () => sub.subscription.unsubscribe();
+    const onOnline = () => bootstrap();
+    addEventListener("online", onOnline);
+    return () => {
+      sub.subscription.unsubscribe();
+      removeEventListener("online", onOnline);
+    };
   }, []);
 
   if (me === undefined) return html`<div class="center" style="padding:40px"><p>Memuat Kuasir…</p></div>`;
+
+  if (offline && !me) {
+    return html`
+      <div class="login-wrap">
+        <div class="login-card center">
+          <img src="./public/logo.png" alt="Kuasir" />
+          <h1>Tidak ada koneksi</h1>
+          <p class="muted">Kuasir butuh internet untuk masuk pertama kali. Sambungkan internet lalu coba lagi.</p>
+          <button class="btn btn-primary btn-lg btn-block" style="margin-top:14px" onClick=${bootstrap}>Coba lagi</button>
+        </div>
+      </div>
+    `;
+  }
   if (!me) return html`<${LoginScreen} onLoggedIn=${bootstrap} />`;
 
   let screen;

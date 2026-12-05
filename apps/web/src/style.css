@@ -15,6 +15,7 @@
   --fs-besar: 24px;
   --fs-judul: 30px;
 }
+[data-font="besar"] { --fs-base: 22px; --fs-besar: 27px; --fs-judul: 33px; }
 [data-font="sangat_besar"] { --fs-base: 24px; --fs-besar: 30px; --fs-judul: 36px; }
 [data-theme="gelap"] {
   --bg: #121417; --bg-alt: #1b1e23; --teks: #f3f4f6; --garis: #f3f4f6;

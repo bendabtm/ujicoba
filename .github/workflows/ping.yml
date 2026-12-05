@@ -1,0 +1,18 @@
+name: Ping Supabase (anti-pause)
+on:
+  schedule:
+    - cron: "0 3 */2 * *" # tiap 2 hari, 03:00 UTC = 10:00 WIB
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: RPC health_ping
+        # anon key publik by design (dilindungi RLS) — aman ditulis langsung, tak perlu secret.
+        run: |
+          curl -sS --fail-with-body \
+            -X POST "https://dquaysisqkaorgqveioc.supabase.co/rest/v1/rpc/health_ping" \
+            -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxdWF5c2lzcWthb3JncXZlaW9jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MzYwOTIsImV4cCI6MjExMjAxMjA5Mn0.X2pyyIWZdawvljBN9C8LsghppFDP-nfSdMBOFwZWyks" \
+            -H "Content-Type: application/json" \
+            -d '{}'

@@ -16,8 +16,11 @@ Konsekuensi:
   folder statis (Cloudflare Pages / GitHub Pages / `python -m http.server`).
 - Tidak ada Tailwind; gaya "Kontras tegas" (huruf besar, kontras tinggi) ditulis tangan
   di `src/style.css` dengan token yang sama (warna, ukuran huruf).
-- Tidak ada Dexie/IndexedDB/antrean kirim — **aplikasi ini online-only**. Modul M18
-  (offline-first) di roadmap belum dikerjakan.
+- **Aplikasi ini online-only.** `src/offline.js` sudah punya skema Dexie (antrean
+  kirim `outbox`, cache baca) dan jam terkoreksi (`correctedNow`, lewat RPC
+  `health_ping`) — tapi cuma kerangka, belum dipakai `createSale`/KasirScreen. Modul
+  M18 (sinkron offline penuh: `sync_push`/`sync_pull`, retry, Web Locks) belum
+  dikerjakan — itu Fase 3.
 - Begitu lingkungan punya akses npm, proyek ini bisa dimigrasi ke stack Vite penuh
   sesuai dokumen tanpa mengubah skema Supabase; domain logic (`src/domain/*.ts` di
   root repo) sudah dipakai sebagai rujukan saat menulis ulang `apps/web/src/lib.js`.

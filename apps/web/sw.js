@@ -1,7 +1,7 @@
 // Service worker minimal: cache aset shell untuk buka cepat/offline.
 // Catatan: ini bukan strategi offline-first penuh (M18) — belum ada antrean kirim/Dexie.
 // Memenuhi "PWA dapat dipasang & buka offline" di Fase 0, bukan sinkron transaksi offline.
-const CACHE = "kuasir-shell-v1";
+const CACHE = "kuasir-shell-v2";
 const SHELL = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const SHELL = [
   "./src/lib.js",
   "./src/supabase.js",
   "./src/config.js",
+  "./src/offline.js",
   "./public/logo.png",
   "./public/icons/icon-192.png",
   "./public/icons/icon-512.png",
