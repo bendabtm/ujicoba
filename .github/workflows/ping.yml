@@ -12,7 +12,7 @@ jobs:
         # anon key publik by design (dilindungi RLS) — aman ditulis langsung, tak perlu secret.
         run: |
           curl -sS --fail-with-body \
-            -X POST "https://dquaysisqkaorgqveioc.supabase.co/rest/v1/rpc/health_ping" \
-            -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxdWF5c2lzcWthb3JncXZlaW9jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MzYwOTIsImV4cCI6MjExMjAxMjA5Mn0.X2pyyIWZdawvljBN9C8LsghppFDP-nfSdMBOFwZWyks" \
+            -X POST "https://uthjketzveldahkrhpjp.supabase.co/rest/v1/rpc/health_ping" \
+            -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0aGprZXR6dmVsZGFoa3JocGpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NzY5NTQsImV4cCI6MjExMjA1Mjk1NH0.BH_NTw3xQz_wrGaOtrkNcgN5ZHcNFMtvPPL3i3Oo3Fg" \
             -H "Content-Type: application/json" \
             -d '{}'
