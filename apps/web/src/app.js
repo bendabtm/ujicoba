@@ -4,6 +4,7 @@ import htm from "https://esm.sh/htm@3.1.1";
 import * as api from "./supabase.js";
 import * as L from "./lib.js";
 import { measureClockOffset, isClockSuspect } from "./offline.js";
+import { hashPin, verifyPin } from "./pin.js";
 
 const html = htm.bind(h);
 
@@ -59,7 +60,7 @@ function TopBar({ title, session }) {
   `;
 }
 
-function TabBar({ route }) {
+function TabBar({ route, showAnggota }) {
   const tabs = [
     ["/kasir", "Kasir"],
     ["/produk", "Produk"],
@@ -67,6 +68,7 @@ function TabBar({ route }) {
     ["/laci", "Laci"],
     ["/laporan", "Laporan"],
   ];
+  if (showAnggota) tabs.push(["/anggota", "Anggota"]);
   return html`
     <div class="tabbar">
       ${tabs.map(
@@ -300,7 +302,7 @@ function ProdukScreen() {
 }
 
 // ---------------- Kasir ----------------
-function KasirScreen({ me, session, onNeedSession }) {
+function KasirScreen({ me, session, actingMemberId, onNeedSession }) {
   const [products, setProducts] = useState([]);
   const [cart, setCart] = useState([]);
   const [q, setQ] = useState("");
@@ -345,6 +347,7 @@ function KasirScreen({ me, session, onNeedSession }) {
     return html`<${BayarScreen}
       me=${me}
       session=${session}
+      actingMemberId=${actingMemberId}
       cart=${cart}
       total=${total}
       onDone=${() => { setCart([]); setPaying(false); }}
@@ -394,7 +397,7 @@ function KasirScreen({ me, session, onNeedSession }) {
   `;
 }
 
-function BayarScreen({ me, session, cart, total, onDone, onCancel }) {
+function BayarScreen({ me, session, actingMemberId, cart, total, onDone, onCancel }) {
   const [method, setMethod] = useState("tunai");
   const [cash, setCash] = useState(String(total));
   const [customers, setCustomers] = useState([]);
@@ -441,6 +444,7 @@ function BayarScreen({ me, session, cart, total, onDone, onCancel }) {
         ],
         cashReceived: method === "tunai" ? received : 0,
         changeGiven: change,
+        actingMemberId,
       });
       onDone();
     } catch (e) {
@@ -550,6 +554,184 @@ function PelangganScreen({ me, session }) {
   `;
 }
 
+// ---------------- Anggota (pemilik only) ----------------
+function AnggotaScreen({ me }) {
+  const [members, setMembers] = useState([]);
+  const [editing, setEditing] = useState(null);
+  const [pin, setPin] = useState("");
+  const [msg, setMsg] = useState("");
+
+  async function load() {
+    setMembers(await api.listMembers());
+  }
+  useEffect(() => {
+    load();
+  }, []);
+
+  function blank() {
+    return { nama: "", role: "pegawai", active: true };
+  }
+
+  async function save() {
+    const id = await api.upsertMember(editing);
+    await api.logActivity(editing.id ? "update_member" : "create_member", "members", id, { nama: editing.nama, role: editing.role });
+    setEditing(null);
+    load();
+  }
+
+  async function simpanPin(memberId) {
+    if (!/^\d{4,6}$/.test(pin)) {
+      setMsg("PIN harus 4-6 angka.");
+      return;
+    }
+    const { pinHash, pinSalt } = await hashPin(pin);
+    await api.setMemberPin(memberId, pinHash, pinSalt);
+    await api.logActivity("set_pin", "members", memberId, null);
+    setPin("");
+    setMsg("PIN disimpan.");
+  }
+
+  async function nonaktifkan(id) {
+    await api.deactivateMember(id);
+    await api.logActivity("deactivate_member", "members", id, null);
+    load();
+  }
+
+  if (editing) {
+    return html`
+      <div class="card stack">
+        <h2>${editing.id ? "Ubah" : "Tambah"} anggota</h2>
+        <div class="field">
+          <label>Nama</label>
+          <input type="text" value=${editing.nama} onInput=${(e) => setEditing({ ...editing, nama: e.target.value })} />
+        </div>
+        <div class="field">
+          <label>Peran</label>
+          <select value=${editing.role} onChange=${(e) => setEditing({ ...editing, role: e.target.value })}>
+            ${Object.entries(api.ROLE_PRESETS).map(([k, v]) => html`<option value=${k}>${v.label}</option>`)}
+          </select>
+        </div>
+        <div class="row">
+          <button class="btn btn-ghost" onClick=${() => setEditing(null)}>Batal</button>
+          <button class="btn btn-primary" onClick=${save}>Simpan</button>
+        </div>
+        ${editing.id &&
+        html`
+          <hr />
+          <div class="field">
+            <label>Atur PIN (4-6 angka)</label>
+            <input type="password" inputmode="numeric" value=${pin} onInput=${(e) => setPin(e.target.value)} />
+          </div>
+          <button class="btn" onClick=${() => simpanPin(editing.id)}>Simpan PIN</button>
+        `}
+        ${msg && html`<p class="ok">${msg}</p>`}
+      </div>
+    `;
+  }
+
+  return html`
+    <div class="stack">
+      <div class="row">
+        <h2>Anggota</h2>
+        <div class="spacer"></div>
+        <button class="btn btn-primary" onClick=${() => setEditing(blank())}>+ Anggota</button>
+      </div>
+      ${members.map(
+        (m) => html`
+          <div class="card row between" key=${m.id}>
+            <div>
+              <strong>${m.nama}</strong> ${!m.active && html`<span class="pill pill-warn">nonaktif</span>`}<br/>
+              <span class="muted">${api.ROLE_PRESETS[m.role]?.label || m.role}${m.pin_hash ? " · PIN sudah diatur" : " · belum ada PIN"}</span>
+            </div>
+            <div class="row">
+              <button class="btn" onClick=${() => setEditing(m)}>Ubah</button>
+              ${m.active && m.id !== me.id && html`<button class="btn btn-danger" onClick=${() => nonaktifkan(m.id)}>Nonaktifkan</button>`}
+            </div>
+          </div>
+        `
+      )}
+    </div>
+  `;
+}
+
+// ---------------- Ganti kasir (PIN) ----------------
+function lockKey(memberId) {
+  return `kuasir_pin_lock_${memberId}`;
+}
+function getLock(memberId) {
+  try {
+    return JSON.parse(localStorage.getItem(lockKey(memberId)) || "null");
+  } catch {
+    return null;
+  }
+}
+function setLock(memberId, fails, until) {
+  localStorage.setItem(lockKey(memberId), JSON.stringify({ fails, until }));
+}
+
+function GantiKasirScreen({ members, onPilih }) {
+  const [target, setTarget] = useState(null);
+  const [pin, setPin] = useState("");
+  const [err, setErr] = useState("");
+
+  async function cobaPin() {
+    const lock = getLock(target.id);
+    if (lock?.until && Date.now() < lock.until) {
+      setErr(`Terkunci. Coba lagi dalam ${Math.ceil((lock.until - Date.now()) / 1000)} detik.`);
+      return;
+    }
+    const ok = await verifyPin(pin, target.pin_hash, target.pin_salt);
+    if (ok) {
+      setLock(target.id, 0, 0);
+      onPilih(target);
+      return;
+    }
+    const fails = (lock?.fails || 0) + 1;
+    if (fails >= 5) {
+      setLock(target.id, fails, Date.now() + 60_000);
+      setErr("PIN salah 5 kali. Terkunci 60 detik.");
+    } else {
+      setLock(target.id, fails, 0);
+      setErr(`PIN salah. (${fails}/5)`);
+    }
+    setPin("");
+  }
+
+  if (!target) {
+    return html`
+      <div class="login-wrap">
+        <div class="login-card stack">
+          <h1 class="center">Pilih kasir</h1>
+          ${members.map(
+            (m) => html`
+              <button class="btn btn-block btn-lg" key=${m.id} onClick=${() => (m.pin_hash ? setTarget(m) : onPilih(m))}>
+                ${m.nama} <span class="muted">(${api.ROLE_PRESETS[m.role]?.label || m.role})</span>
+              </button>
+            `
+          )}
+        </div>
+      </div>
+    `;
+  }
+
+  return html`
+    <div class="login-wrap">
+      <div class="login-card stack">
+        <h1 class="center">${target.nama}</h1>
+        <div class="field">
+          <label>Masukkan PIN</label>
+          <input type="password" inputmode="numeric" autofocus value=${pin} onInput=${(e) => setPin(e.target.value)} />
+        </div>
+        ${err && html`<div class="err">${err}</div>`}
+        <div class="row">
+          <button class="btn btn-ghost" onClick=${() => { setTarget(null); setErr(""); setPin(""); }}>Kembali</button>
+          <button class="btn btn-primary btn-block" onClick=${cobaPin}>Masuk</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 // ---------------- Laporan ----------------
 function LaporanScreen() {
   const [data, setData] = useState(null);
@@ -590,12 +772,42 @@ function timeout(ms) {
   return new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
 }
 
+const ACTING_KEY = "kuasir_acting_member_id";
+
 function Root() {
   const [me, setMe] = useState(undefined); // undefined = loading, null = logged out
   const [drawer, setDrawer] = useState(null);
   const [session, setSession] = useState(null);
   const [offline, setOffline] = useState(false);
+  const [members, setMembers] = useState([]);
+  const [actingMemberId, setActingMemberId] = useState(() => sessionStorage.getItem(ACTING_KEY) || null);
+  const [idleMinutes, setIdleMinutes] = useState(10);
   const route = useHashRoute();
+
+  function pilihKasir(m) {
+    setActingMemberId(m.id);
+    sessionStorage.setItem(ACTING_KEY, m.id);
+    api.logActivity("switch_member", "members", m.id, null).catch(() => {});
+  }
+
+  // Auto-logout kasir setelah idle (bukan logout akun Supabase — hanya lepas "siapa yang sedang pegang").
+  useEffect(() => {
+    if (!actingMemberId) return;
+    let t;
+    const reset = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        setActingMemberId(null);
+        sessionStorage.removeItem(ACTING_KEY);
+      }, idleMinutes * 60_000);
+    };
+    ["pointerdown", "keydown"].forEach((ev) => addEventListener(ev, reset));
+    reset();
+    return () => {
+      clearTimeout(t);
+      ["pointerdown", "keydown"].forEach((ev) => removeEventListener(ev, reset));
+    };
+  }, [actingMemberId, idleMinutes]);
 
   async function bootstrap() {
     setOffline(false);
@@ -609,6 +821,12 @@ function Root() {
       setMe(m);
       measureClockOffset().catch(() => {});
       if (m) {
+        api.ensureDeviceRegistered().catch(() => {});
+        api
+          .getToko()
+          .then((t) => t?.toko_settings?.idle_logout_minutes && setIdleMinutes(t.toko_settings.idle_logout_minutes))
+          .catch(() => {});
+        api.listMembers().then(setMembers).catch(() => {});
         const drawers = await api.listDrawers();
         const d = drawers[0] || null;
         setDrawer(d);
@@ -649,17 +867,29 @@ function Root() {
   }
   if (!me) return html`<${LoginScreen} onLoggedIn=${bootstrap} />`;
 
+  // Lewati layar PIN kalau cuma 1 anggota, atau anggota itu belum pasang PIN
+  // (supaya pemilik tunggal tidak terkunci dari toko kosong sendiri).
+  const needPinScreen =
+    members.length > 1 &&
+    !actingMemberId &&
+    members.some((m) => m.active && m.pin_hash);
+  if (needPinScreen) {
+    return html`<${GantiKasirScreen} members=${members.filter((m) => m.active)} onPilih=${pilihKasir} />`;
+  }
+
+  const isPemilik = me.role === "pemilik";
   let screen;
-  if (route.startsWith("/produk")) screen = html`<${ProdukScreen} />`;
+  if (route.startsWith("/anggota") && isPemilik) screen = html`<${AnggotaScreen} me=${me} />`;
+  else if (route.startsWith("/produk")) screen = html`<${ProdukScreen} />`;
   else if (route.startsWith("/pelanggan")) screen = html`<${PelangganScreen} me=${me} session=${session} />`;
   else if (route.startsWith("/laci")) screen = html`<${LaciScreen} me=${me} session=${session} drawer=${drawer} onSessionChange=${setSession} />`;
   else if (route.startsWith("/laporan")) screen = html`<${LaporanScreen} />`;
-  else screen = html`<${KasirScreen} me=${me} session=${session} onNeedSession=${() => go("/laci")} />`;
+  else screen = html`<${KasirScreen} me=${me} session=${session} actingMemberId=${actingMemberId} onNeedSession=${() => go("/laci")} />`;
 
   return html`
     <${TopBar} title=${me.tokos?.nama || "Kuasir"} me=${me} session=${session} />
     <main>${screen}</main>
-    <${TabBar} route=${route} />
+    <${TabBar} route=${route} showAnggota=${isPemilik} />
   `;
 }
 

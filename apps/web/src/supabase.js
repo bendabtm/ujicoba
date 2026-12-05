@@ -171,6 +171,7 @@ export async function createSale(args) {
     p_cash_received: args.cashReceived ?? 0,
     p_change_given: args.changeGiven ?? 0,
     p_device_code: deviceCode(),
+    p_acting_member_id: args.actingMemberId ?? null,
   });
   if (error) throw error;
   return data;
@@ -198,4 +199,110 @@ export async function todaySummary(businessDate) {
   const metode = {};
   for (const s of sales) for (const p of s.sale_payments) metode[p.method] = (metode[p.method] || 0) + p.amount;
   return { sales, omzet, laba: Math.round(laba), metode, jumlahTransaksi: sales.length };
+}
+
+// ---------- Fase 1: anggota, izin, perangkat, log aktivitas ----------
+export const ROLE_PRESETS = {
+  pemilik: { label: "Pemilik", permissions: { all: true } },
+  kerabat: {
+    label: "Kerabat",
+    permissions: { sell: true, discount: true, price_override: true, see_cost_profit: true, cash_out_operational: true },
+  },
+  pegawai: { label: "Pegawai", permissions: { sell: true, discount: true, small_discount: true } },
+  pembantu: { label: "Pembantu", permissions: { sell: true } },
+};
+
+export async function listMembers() {
+  const { data, error } = await sb.from("members").select("*").order("created_at");
+  if (error) throw error;
+  return data;
+}
+
+export async function upsertMember(member) {
+  if (member.id) {
+    const { error } = await sb.from("members").update(member).eq("id", member.id);
+    if (error) throw error;
+    return member.id;
+  }
+  // Anggota tanpa login email sendiri (hanya PIN) — lihat catatan penyimpangan di
+  // migrasi 0008: semua anggota berbagi sesi Supabase Auth pemilik di device ini,
+  // jadi auth_user_id dikosongkan untuk kerabat/pegawai/pembantu.
+  const { data, error } = await sb.from("members").insert(member).select().single();
+  if (error) throw error;
+  return data.id;
+}
+
+export async function deactivateMember(id) {
+  const { error } = await sb.from("members").update({ active: false }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function setMemberPin(memberId, pinHash, pinSalt) {
+  const { error } = await sb.rpc("set_member_pin", { p_member_id: memberId, p_pin_hash: pinHash, p_pin_salt: pinSalt });
+  if (error) throw error;
+}
+
+export async function getToko() {
+  const { data, error } = await sb.from("tokos").select("*, toko_settings(*)").maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+// ---------- Perangkat ----------
+const DEVICE_ID_KEY = "kuasir_device_id";
+
+export async function ensureDeviceRegistered() {
+  let deviceId = localStorage.getItem(DEVICE_ID_KEY);
+  if (deviceId) {
+    const { data } = await sb.from("devices").select("id, revoked_at").eq("id", deviceId).maybeSingle();
+    if (data && !data.revoked_at) {
+      await sb.rpc("device_touch", { p_device_id: deviceId, p_app_version: "mvp" });
+      return deviceId;
+    }
+  }
+  const { data, error } = await sb.rpc("device_register", { p_nama: "HP/komputer kasir" });
+  if (error) throw error;
+  localStorage.setItem(DEVICE_ID_KEY, data.id);
+  localStorage.setItem("kuasir_device_code", data.code); // samakan dengan penomoran struk (deviceCode())
+  return data.id;
+}
+
+export async function listDevices() {
+  const { data, error } = await sb.from("devices").select("*").is("revoked_at", null).order("created_at");
+  if (error) throw error;
+  return data;
+}
+
+export async function revokeDevice(id) {
+  const { error } = await sb.rpc("device_revoke", { p_device_id: id });
+  if (error) throw error;
+}
+
+export async function createDeviceInvite(requestedName) {
+  const { data, error } = await sb.rpc("device_invite_create", { p_requested_device_name: requestedName ?? null });
+  if (error) throw error;
+  return data;
+}
+
+// ---------- Log aktivitas ----------
+export async function logActivity(action, entity, entityId, data) {
+  const deviceId = localStorage.getItem(DEVICE_ID_KEY) || null;
+  const { error } = await sb.rpc("log_activity", {
+    p_action: action,
+    p_entity: entity,
+    p_entity_id: entityId ?? null,
+    p_data: data ?? null,
+    p_device_id: deviceId,
+  });
+  if (error) console.warn("log_activity gagal:", error.message);
+}
+
+export async function listAuditLog(limit = 100) {
+  const { data, error } = await sb
+    .from("audit_log")
+    .select("*, members(nama)")
+    .order("occurred_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data;
 }
