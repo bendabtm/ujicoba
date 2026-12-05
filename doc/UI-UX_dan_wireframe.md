@@ -1,0 +1,442 @@
+# UI/UX dan Wireframe
+**Kasir Warung** · Versi 2.1 · 3 Desember 2026
+
+Arah visual terpilih: **Kontras tegas**. Berkas mockup visual awal ("Kasir Warung - Kontras tegas", "Bayar & kembalian", "Kembalian receh", "Kasir (HP)") tidak ada di repositori ini. Yang mengikat adalah token, aturan, dan wireframe di dokumen ini; bila mockup ditemukan kembali dan berbeda, dokumen ini yang berlaku.
+
+**Perangkat utama v2.x: HP Android portrait (393 × 764).** Tablet dan desktop memakai tata letak yang sama dengan ruang lebih luas. Wireframe tablet di bawah tetap berlaku untuk tablet.
+
+---
+
+## 1. Prinsip Desain untuk Lansia
+1. **Satu layar, satu tugas.** Layar kasir hanya untuk menjual; fitur lain di menu terpisah.
+2. **Besar dan tegas.** Huruf besar tebal, tepi tebal, kontras maksimal (NFR-AKS-01 s.d. 03).
+3. **Ketuk saja.** Semua tindakan bisa dengan ketuk; geser (hapus baris, pindah halaman grid) dan tekan lama hanya jalan pintas, selalu ada tombol ◀ ▶ dan ikon hapus.
+4. **Angka uang paling menonjol.** Total dan kembalian adalah elemen terbesar di layarnya.
+5. **Selalu tahu keadaan.** Nama kasir, laci, dan status koneksi selalu tertulis.
+6. **Aman dari salah ketuk.** Tindakan yang menghapus atau mengubah uang meminta konfirmasi; tombol berbahaya dipisah jauh dari tombol utama.
+7. **Bahasa warung.** "Uang Pas", "Kasbon", "Laci", "Tutup shift"; tanpa istilah teknis.
+8. **Dua mode.** Mode Sederhana (bawaan untuk lansia & penjaga baru) menampilkan maksimal 5 tombol: JUAL, KASBON & SALDO, BARANG MASUK, CEK HARGA, TUTUP LACI. Mode Lengkap menampilkan semua menu sesuai izin.
+9. **Satu tangan.** Di HP, tombol utama di sepertiga bawah layar.
+10. **Tidak monoton.** Warna strip kategori memberi irama visual tanpa mengurangi keterbacaan.
+
+## 2. Token Desain (Kontras tegas)
+### 2.1 Warna
+| Token | Hex | Pemakaian |
+|---|---|---|
+| `bg` | #FFFFFF | Latar utama |
+| `ink` / `line` | #0B0F1A | Teks utama, tepi tebal |
+| `navy` | #0A1F5C | Panel keranjang, bar bawah HP, tab aktif |
+| `navy-2` | #132D7A | Permukaan sekunder di panel navy |
+| `go` | #16C75A | Tombol BAYAR, SELESAI |
+| `warn` | #FFD21F | Status OFFLINE, angka kembalian di panel navy, pilihan terpilih |
+| `danger` | #E5372B | Hapus, batalkan, selisih kurang |
+| `muted` | #6B7280 | Teks bantu (hanya ≥ 18 px) |
+
+**Tema gelap** (opsional): `bg` #0B0F1A, `ink` #FFFFFF, `navy` #132D7A, aksen `go`/`warn`/`danger` sama; kontras tetap ≥ 7:1 untuk angka uang.
+
+Warna strip kategori (contoh): Beras #F5C400 · Minyak #E8A317 · Gula #2F6FED · Mie #E5372B · Rokok #8B5A2B. Pemilik dapat memilih dari palet 10 warna yang sudah diuji kontrasnya.
+
+### 2.2 Tipografi
+- Huruf: **Archivo** (Google Fonts), berat 600–900.
+| Peran | Ukuran / berat |
+|---|---|
+| Angka total & kembalian | HP 48–72 px · tablet 56–96 px / 900 |
+| Harga di kotak barang | HP 22–24 px · tablet 26–28 px / 800 |
+| Nama barang | 22–24 px / 700 |
+| Tombol utama | 28–32 px / 900, huruf kapital |
+| Teks isi | HP 18 px · tablet 20 px / 600 |
+
+Skala huruf pengguna: Normal 0,9× · **Besar 1× (bawaan)** · Sangat besar 1,2×.
+
+### 2.3 Bentuk dan ukuran
+- Radius 14 px; tepi 3 px warna `line` pada kotak barang, input, dan tombol sekunder.
+- Kotak barang: strip warna kategori 10 px di sisi kiri.
+- Target sentuh ≥ 56 px; tombol utama tinggi ≥ 64 px di HP, 72 px di tablet.
+- Jarak dasar 8 px; jarak antar kotak 12–16 px.
+
+### 2.4 Umpan balik
+- Bunyi bip berhasil / bunyi rendah gagal dan getar singkat (dapat dimatikan).
+- Kotak barang berkedip tepi `go` 300 ms saat ditambahkan.
+- Toast besar di bawah layar 3 detik untuk "Tersimpan", tanpa menutup tombol utama.
+
+## 3. Peta Layar
+
+```mermaid
+flowchart TD
+  A[Pilih foto anggota] --> B[PIN]
+  B --> H[Beranda: Sederhana / Lengkap]
+  H --> C{Sesi laci terbuka?}
+  C -- Belum --> D[Buka laci / gabung laci bersama]
+  C -- Sudah --> E[Kasir]
+  D --> E
+  E --> F[Bayar]
+  F --> G[Kembalian receh / potongan kecil / ke saldo]
+  F --> F2[QRIS · Transfer · Kasbon · Saldo · Campuran]
+  G --> J[Selesai + struk / WhatsApp]
+  F2 --> J
+  E --> E2[Tahan transaksi · Pesanan DP · Item bebas]
+  H --> K[Buku pelanggan: kasbon · saldo · deposit]
+  H --> CH[Cek harga]
+  H --> L[Barang masuk · Pesanan supplier · Retur supplier]
+  H --> T[Daftar kulakan]
+  H --> O[Stok · opname bergilir · kedaluwarsa · barang mencurigakan]
+  H --> KS[Buku kas: keluar · masuk · pindah · operasional]
+  H --> TT[Titipan · PPOB]
+  H --> BD[Barang dicari]
+  H --> P[Riwayat · batal · retur]
+  H --> Q[Serah terima / tutup laci]
+  H --> R[Hari ini · laporan · target]
+  H --> PM[Pos pemilik & uang aman diambil]
+  H --> S[Pengaturan · anggota & izin · perangkat · cadangan]
+  H --> TU[Tutorial & data latihan]
+```
+
+Menu hanya menampilkan item sesuai izin anggota (Aturan bisnis BR-ROL).
+
+## 4. Wireframe Layar Utama
+
+### 4.1 Login — pilih foto (tablet)
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Warung Bu Sri                        OFFLINE · 0 menunggu    │
+│                                                              │
+│                  Siapa yang jaga sekarang?                   │
+│   ┌────────┐  ┌────────┐  ┌────────┐  ┌────────┐             │
+│   │ [foto] │  │ [foto] │  │ [foto] │  │ [foto] │             │
+│   │  Sri   │  │ Harjo  │  │  Rina  │  │ Darto  │             │
+│   └────────┘  └────────┘  └────────┘  └────────┘             │
+└──────────────────────────────────────────────────────────────┘
+```
+Lalu layar PIN: foto besar, 4 titik PIN, papan angka 3×4 tombol 88 px, tombol "Bukan saya".
+
+### 4.2 Kasir (tablet, landscape) — wireframe acuan gaya "Kontras tegas"
+```
+┌───────────────────────────────────────────┬──────────────────────┐
+│ Warung Bu Sri   [foto] Darto · Laci Darto │ OFFLINE · 3 menunggu │
+├───────────────────────────────────────────┼──────────────────────┤
+│ [ Ketik nama barang…            ] [SCAN]  │ KERANJANG            │
+│ (Favorit)(Beras)(Minyak)(Gula)(Mie)(Rokok)│ Minyak Goreng 1 L    │
+│ ┌─────────┐┌─────────┐┌─────────┐         │  [−] 1 [+] Rp18.000  │
+│ │▌Beras 5kg││▌Minyak 1L││▌Gula 1kg│        │ Indomie Goreng       │
+│ │ Rp72.000 ││ Rp18.000 ││ Rp17.500│        │  [−] 5 [+] Rp17.500  │
+│ └─────────┘└─────────┘└─────────┘         │ Gula Pasir 1 kg      │
+│ ┌─────────┐┌─────────┐┌─────────┐         │  [−] 1 [+] Rp17.500  │
+│ │▌Indomie ││▌Telur 1kg││▌Rokok   │         │ Batalkan semua       │
+│ │ Rp3.500 ││ Rp28.000 ││ Rp2.000 │         │ TOTAL                │
+│ └─────────┘└─────────┘└─────────┘         │ Rp53.000             │
+│            [ ◀ ]   1 / 4   [ ▶ ]          │ [      BAYAR       ] │
+└───────────────────────────────────────────┴──────────────────────┘
+  kiri 60% putih                               kanan 40% panel navy
+```
+Tombol MENU (ikon + tulisan "Menu") di bilah atas kiri.
+
+### 4.3 Bayar & kembalian (tablet)
+```
+┌────────────────────────────────────────────────────────────────┐
+│ [◀ Kembali]                               TOTAL Rp24.500       │
+│ (TUNAI) (QRIS) (Transfer) (Kasbon) (Gabungan)                  │
+├──────────────────────────────────┬─────────────────────────────┤
+│ Uang diterima                    │ KEMBALIAN                   │
+│ [        Rp30.000        ]       │ Rp5.500   (kuning, raksasa) │
+│ [Uang Pas][20rb][50rb][100rb]    │                             │
+│ [7][8][9]                        │ [        SELESAI          ] │
+│ [4][5][6]                        │ [  SELESAI + CETAK STRUK  ] │
+│ [1][2][3]                        │                             │
+│ [000][0][⌫]                      │                             │
+└──────────────────────────────────┴─────────────────────────────┘
+```
+
+### 4.4 Kembalian receh
+```
+┌────────────────────────────────────────────────────────────────┐
+│ [◀]  TOTAL Rp24.500 · Uang Rp30.000                            │
+├───────────────────────────────┬────────────────────────────────┤
+│ KEMBALIAN Rp5.500             │ Barang receh                   │
+│ Receh Rp500 mau diapakan?     │ [Permen 500][Masako 500]       │
+│ [Berikan semua]               │ [Royco 500] [Kerupuk 1.000]    │
+│ [Ganti dengan barang] ✓       │ Permen x1  [−][+]  Rp500       │
+│ [Pembeli ikhlaskan]           │ Kembalian baru  Rp5.000        │
+├───────────────────────────────┴────────────────────────────────┤
+│ [                         SELESAI                            ] │
+└────────────────────────────────────────────────────────────────┘
+```
+
+### 4.5 Kasir (HP, portrait)
+```
+┌──────────────────────────┐
+│ Warung Bu Sri  OFFLINE   │
+│ [Ketik nama…]   [SCAN]   │
+│ (Favorit)(Beras)(Minyak) │
+│ ┌──────────┐┌──────────┐ │
+│ │▌Beras 5kg││▌Minyak 1L│ │
+│ └──────────┘└──────────┘ │
+│ ┌──────────┐┌──────────┐ │
+│ │▌Gula 1kg ││▌Indomie  │ │
+│ └──────────┘└──────────┘ │
+│ ┌──────────┐┌──────────┐ │
+│ │▌Telur 1kg││▌Rokok    │ │
+│ └──────────┘└──────────┘ │
+│   [◀]   1 / 4   [▶]      │
+├──────────────────────────┤
+│ 7 barang · Rp53.000 [BAYAR]│  ← bar navy menempel
+└──────────────────────────┘
+```
+Mengetuk ringkasan membuka keranjang layar penuh. Grid HP selalu 2 kolom × 3 baris (6 kotak); pengaturan 8 kotak berlaku di tablet.
+
+### 4.6 Tutup shift pegawai (tutup buta)
+```
+┌────────────────────────────────────────────────────────────┐
+│ Tutup shift · Laci Darto                                   │
+│ Hitung semua uang di laci, lalu isi jumlahnya.             │
+│ Rp100.000 [−] 2 [+]     Rp10.000 [−] 5 [+]                 │
+│ Rp50.000  [−] 3 [+]     Rp5.000  [−] 4 [+]                 │
+│ Rp20.000  [−] 6 [+]     Rp2.000/1.000/koin  [ Rp7.500 ]    │
+│ TOTAL DIHITUNG  Rp547.500                                  │
+│ [              TUTUP SHIFT              ]                  │
+└────────────────────────────────────────────────────────────┘
+→ "Shift selesai. 42 transaksi · Penjualan Rp1.235.000"
+   (tanpa uang seharusnya/selisih, kecuali diizinkan)
+```
+
+### 4.7 Hari ini (pemilik/kerabat)
+```
+┌────────────────────────────────────────────────────────────┐
+│ Hari ini · Selasa, 1 Des 2026                              │
+│ [ OMZET Rp2.450.000 ] [ UNTUNG Rp412.000 ] [ KASBON +Rp85rb ]│
+│ Uang di laci: Laci Bersama Rp1.020.000 · Laci Darto Rp547.500│
+│ PERLU DICEK                                                │
+│ ⚠ Laci Darto kurang Rp7.000                                │
+│ ⚠ 2 barang masuk menunggu persetujuan                      │
+│ ⚠ Gula Pasir stok minus (−2 kg)                            │
+│ ⚠ Utang ke CV Sumber Rejeki jatuh tempo 3 hari lagi        │
+│ [Laporan lengkap]                                          │
+└────────────────────────────────────────────────────────────┘
+```
+
+### 4.8 Persetujuan PIN (pop-up)
+Judul "Perlu persetujuan pemilik/kerabat", alasan (contoh "Kasbon Bu Ani melewati batas Rp200.000"), foto penyetuju yang boleh, papan PIN, tombol "Batal". Dipakai untuk kasbon di atas batas dan pembatalan oleh pegawai.
+
+### 4.9 Barang isi ulang di keranjang
+```
+│ Gas LPG 3 kg                         │
+│ [ TUKAR ISI  Rp22.000 ] [ BELI BARU ] │   ← dua tombol besar, Tukar isi terpilih
+│  [−] 1 [+]                Rp22.000    │
+```
+
+### 4.10 Retur barang (dari riwayat)
+```
+┌────────────────────────────────────────────────────────────────┐
+│ [◀] Retur · Struk A1-000123 · 1 Des 10.12                      │
+├──────────────────────────────────────┬─────────────────────────┤
+│ Indomie Goreng   terjual 5           │ DIKEMBALIKAN            │
+│   Retur [−] 1 [+]  (Kembali ke rak)(Rusak)                     │
+│ Minyak 1 L       terjual 1           │ Rp3.500                 │
+│   Retur [−] 0 [+]                    │ dari laci ini           │
+│ Alasan: (Rusak)(Salah beli)(Kedaluwarsa)(Lainnya)              │
+│                                      │ [   SIMPAN RETUR     ]  │
+└──────────────────────────────────────┴─────────────────────────┘
+```
+
+### 4.11 Daftar kulakan
+```
+┌────────────────────────────────────────────────────────────────┐
+│ Daftar kulakan · 12 barang          [Cetak] [Excel] [+ Tambah] │
+│ ── CV Sumber Rejeki ─────────────────────────────────────────  │
+│ [✓] Gula pasir   stok 4 kg   beli [−] 1 [+] karung             │
+│ [✓] Minyak 1 L   stok 3      beli [−] 2 [+] dus                │
+│ ── Belum ada supplier ───────────────────────────────────────  │
+│ [ ] Kerupuk      stok 2      beli [−] 10 [+] pcs               │
+│                              [ JADIKAN BARANG MASUK ]          │
+└────────────────────────────────────────────────────────────────┘
+```
+
+### 4.12 Ubah harga massal
+```
+┌────────────────────────────────────────────────────────────────┐
+│ Ubah harga · Kategori: Rokok (5 barang)                        │
+│ Cara: (Naik Rp)(Turun Rp)(Naik %)(Turun %)(Tetapkan)           │
+│ Nilai [ Rp1.000 ]   Bulatkan ke (Rp50)(Rp100)(Rp500)           │
+│ ───────────────────────────────────────────────────────────── │
+│ Sampoerna bungkus   Rp32.000 → Rp33.000                        │
+│ Sampoerna batang    Rp2.700  → Rp2.800                         │
+│ Gudang Garam bks    Rp25.000 → Rp26.000                        │
+│ Surya 12 bks        Rp24.000 → Rp23.900  ⚠ Di bawah modal      │
+│                                  [ SIMPAN HARGA BARU ]         │
+└────────────────────────────────────────────────────────────────┘
+```
+Contoh baris "Di bawah modal" hanya untuk mode turun; tanda selalu berupa ikon + tulisan merah, tidak hanya warna.
+
+### 4.13 Uang keluar dan masuk laci (pemilik/kerabat)
+Satu layar "Uang laci" dengan empat tombol besar: **Bayar supplier/sales**, **Pengeluaran warung**, **Ambil untuk pribadi**, **Tambah uang**, ditambah **Pindah ke laci lain**. Pegawai hanya melihat Bayar supplier/sales dan Tambah uang (dengan PIN). Di bawahnya keterangan: "Tukar receh dengan orang lain tidak perlu dicatat."
+
+### 4.14 Suara kasir
+Di Pengaturan perangkat: sakelar besar "Suara sebut total & kembalian", pilihan kecepatan (Pelan/Normal), tombol "Coba suara" yang mengucapkan "Total dua puluh empat ribu lima ratus rupiah". Saat suara aktif, bilah atas kasir menampilkan ikon speaker berlabel "Suara".
+
+### 4.15 Label harga rak (58 mm)
+```
+┌──────────────────────────┐
+│ INDOMIE GORENG           │
+│ Rp3.500 /pcs             │  ← harga huruf terbesar
+│ 10+ Rp3.300              │
+│ ║▌║║▌▌║▌║║▌║▌▌║▌║║▌▌║▌║║  │
+│ 2041700000158            │
+└──────────────────────────┘
+```
+
+### 4.16 Beranda Mode Sederhana (HP)
+```
+┌──────────────────────────┐
+│ [foto] Mbah Sri  ONLINE  │
+│ Laci Utama · dibuka 06.10│
+│ ┌──────────────────────┐ │
+│ │        JUAL          │ │  hijau, tinggi 120
+│ └──────────────────────┘ │
+│ ┌──────────┐┌──────────┐ │
+│ │ KASBON & ││ BARANG   │ │
+│ │ SALDO    ││ MASUK    │ │
+│ └──────────┘└──────────┘ │
+│ ┌──────────┐┌──────────┐ │
+│ │ CEK HARGA││ TUTUP    │ │
+│ │          ││ LACI     │ │
+│ └──────────┘└──────────┘ │
+│ [Ganti penjaga]  [ ? ]   │
+└──────────────────────────┘
+```
+
+### 4.17 Bayar (HP)
+```
+┌──────────────────────────┐
+│ ← Bayar        Bu Siti ▾ │  pelanggan opsional
+│ TOTAL                    │
+│ Rp24.500                 │  56 px
+│ [Uang pas][25rb][30rb]   │
+│ [50rb]   [100rb][Ketik]  │
+│ Tunai Rp30.000           │
+│ ┌──────────────────────┐ │
+│ │ KEMBALIAN Rp5.500    │ │  panel navy, angka kuning
+│ └──────────────────────┘ │
+│ [QRIS][Transfer][Kasbon] │
+│ [Saldo Rp12.000]         │
+│ ┌──────────────────────┐ │
+│ │       SELESAI        │ │
+│ └──────────────────────┘ │
+└──────────────────────────┘
+```
+Bila kembalian mengandung receh di bawah Rp1.000 → layar Kembalian receh (4.4) dengan pilihan tambahan "Masukkan ke saldo pelanggan" bila pelanggan dipilih. Bila total butuh potongan kecil, tombol "Potong Rp500" tampil untuk anggota berizin.
+
+### 4.18 Buku pelanggan
+```
+┌──────────────────────────┐
+│ ← Bu Siti   0812xxxx [WA]│
+│ KASBON   Rp85.000 (12 hr)│  merah bila lewat jatuh tempo
+│ SALDO    Rp12.000        │
+│ DEPOSIT  1 galon Rp40rb  │
+│ [TERIMA BAYAR][TAMBAH SALDO]│
+│ Riwayat                  │
+│ 01/12 Utang  Rp35.000 Darto│
+│ 28/11 Bayar  Rp50.000 Sri│
+│ [Kartu piutang PDF] [Kirim pengingat WA] │
+└──────────────────────────┘
+```
+
+### 4.19 Cek harga (mode layar pelanggan)
+```
+┌──────────────────────────┐
+│     ARAHKAN BARCODE      │
+│      [ kamera / scan ]   │
+│ Minyak Goreng 1 L        │
+│ Rp18.000                 │  72 px
+│ Beli 2: Rp17.500/pcs     │
+│ (tanpa stok & modal)     │
+└──────────────────────────┘
+```
+Perangkat yang dikunci di mode ini hanya bisa keluar dengan PIN anggota berizin.
+
+### 4.20 Serah terima laci bersama
+```
+┌──────────────────────────┐
+│ Serah terima · Laci Utama│
+│ Dari: Sri   Ke: Rina     │
+│ Hitung uang laci sekarang│
+│ [ Rp 1.020.000        ]  │
+│ (pecahan opsional)       │
+│ [   SERAHKAN LACI   ]    │
+│ [Lewati hitung]          │  hanya bila diizinkan
+└──────────────────────────┘
+```
+Laci tetap terbuka; perangkat lain yang tergabung tetap berjualan.
+
+### 4.21 Barang dicari
+```
+┌──────────────────────────┐
+│ Pembeli cari barang yang │
+│ tidak ada?               │
+│ [ Ketik nama / pilih ]   │
+│ [-] 1 [+]   [foto]       │
+│ Pembeli (opsional) ▾     │
+│ [      CATAT       ]     │
+└──────────────────────────┘
+```
+Juga tersedia dari hasil pencarian kosong di kasir: tombol "Catat barang dicari".
+
+### 4.22 Pos pemilik (pemilik saja)
+```
+┌──────────────────────────┐
+│ Pos Pemilik · Des 2026   │
+│ UANG AMAN DIAMBIL        │
+│ Rp1.250.000              │
+│ Laba bersih   Rp3.100.000│
+│ Diambil       Rp1.000.000│
+│ Utang jatuh tempo Rp600rb│
+│ Kulakan rencana  Rp250rb │
+│ [Ambil uang][Setor modal]│
+│ Grafik modal usaha ▁▃▅▆  │
+└──────────────────────────┘
+```
+
+### 4.23 Tutorial & data latihan
+- Pita oranye permanen "MODE LATIHAN – tidak tersimpan" di atas setiap layar; struk bertanda "LATIHAN".
+- Tutorial interaktif 7 langkah (jual, bayar, kembalian, kasbon, barang masuk, cek harga, tutup laci) dengan sorotan elemen.
+- Tombol "Keluar latihan" selalu terlihat.
+
+### 4.24 Layar jasa tunai (tarik dan transfer tunai)
+Menu "Jasa" → "Tarik tunai" atau "Transfer tunai" (FR-PPB-02, BR-PPB-05/06). Bukan bagian keranjang.
+- Kolom besar: nominal, biaya admin (bawaan dari pengaturan), pilihan "Admin dipotong dari uang" atau "Admin dibayar tunai".
+- Ringkasan sebelum simpan: "Laci −Rp95.000 · Rekening toko +Rp100.000 · Pendapatan admin Rp5.000".
+- Tombol SIMPAN sebesar tombol SELESAI di kasir; setelah tersimpan muncul "Tersimpan" dan kembali ke menu Jasa.
+- Hanya anggota berizin `sell` yang melihat menu ini; pendapatan admin tampil di laporan sebagai "pendapatan lain", bukan omzet.
+
+### 4.25 Pesanan DP dan bayar kasbon lama di layar bayar
+- Layar bayar (4.3 dan 4.17) memiliki baris tambahan "Sekalian bayar kasbon Rp… (pilih utang)" bila pelanggan dipilih dan punya kasbon (FR-BYR-06 AC5). Baris ini menambah "Total yang harus dibayar" dan tidak dihitung dua kali pada uang seharusnya laci.
+- Pada pesanan DP yang diselesaikan, layar bayar menampilkan baris "DP diterima −Rp…" sebelum "Sisa tagihan"; DP terpakai sebagai pembayaran `dp` (FR-KSR-04 AC4).
+- Tombol uang cepat (BR-TRX-03) tetap pecahan 2rb sampai 100rb; tombol seperti "25rb" atau "30rb" pada sketsa HP adalah saran dinamis dari total (pembulatan ke atas ke 5rb/10rb) dan bukan pengganti pecahan.
+- Bila pajak dinyalakan, baris "Termasuk pajak Rp…" tampil di bawah total; angka total tidak berubah (FR-KSR-08 AC4).
+
+## 5. Status dan Pesan
+| Situasi | Tampilan |
+|---|---|
+| Online, semua terkirim | Pill putih tepi hitam "ONLINE · Semua data terkirim" |
+| Mengirim | Pill navy "ONLINE · Mengirim 5 data…" |
+| Offline | Pill kuning "OFFLINE · 3 transaksi menunggu kirim" |
+| Offline ≥ 5 hari | Pita kuning penuh lebar "Sambungkan internet dalam 2 hari" |
+| Masa tenggang | Pita kuning "Masa aktif habis. Toko terkunci dalam 4 hari." |
+| Toko terkunci | Layar penuh dengan penjelasan dan kontak admin |
+| Stok habis | Label "Stok habis" di kotak barang, tetap bisa dijual |
+| Struk gagal | Toast "Struk belum tercetak" + tombol "Cetak ulang" |
+| Laci bersama dipakai beberapa HP | Pill "Laci Utama · 3 HP" di bilah atas |
+| Perubahan master tertimpa | Notifikasi pemilik "Harga Minyak diubah Rina, lalu Sri" dengan tautan riwayat |
+| Jam HP salah | Pita kuning "Jam HP tidak sesuai. Waktu transaksi memakai jam server." |
+| Saldo PPOB menipis | Toast + notifikasi pemilik |
+| Data kosong | Contoh: "Belum ada kasbon. Kasbon muncul di sini saat pembeli berutang." |
+
+## 6. Responsif
+| Perangkat | Kanvas acuan | Tata letak |
+|---|---|---|
+| **HP portrait (utama)** | 393 × 764 | Grid 2 kolom × 3 baris (6), bar keranjang bawah, mode satu tangan |
+| Tablet portrait | 744 × 1133 | Grid 3 kolom × 3 (9) atau 8, keranjang ringkas bawah |
+| Tablet landscape | 1133 × 744 | Grid 60% + keranjang 40%, grid 6/8 |
+| Desktop | 1280 × 832 | Seperti tablet landscape, lebar maksimum 1280 px |
+
+## 7. Panduan Pertama Kali
+- Saat pertama login, anggota ditawari "Coba dulu dengan data latihan" atau "Langsung mulai".
+- Tutorial interaktif (4.23) dapat dibuka lagi dari Menu → Bantuan; setiap layar punya tombol "?" berisi penjelasan singkat bergambar.

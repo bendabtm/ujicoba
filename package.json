@@ -1,0 +1,9 @@
+{
+  "name": "kasir-warung",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test:core": "node --test src/domain/domain.test.ts"
+  }
+}
